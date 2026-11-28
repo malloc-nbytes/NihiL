@@ -80,8 +80,8 @@ init_target_layout(void)
         g_u64->base.size = sizeof(uint64_t);
         g_u64->base.align = _Alignof(uint64_t);
 
-        g_size_t.size = sizeof(size_t);
-        g_size_t.align = _Alignof(size_t);
+        g_size_t->base.size = sizeof(size_t);
+        g_size_t->base.align = _Alignof(size_t);
 }
 
 int

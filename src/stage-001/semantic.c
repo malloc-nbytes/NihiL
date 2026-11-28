@@ -1126,6 +1126,7 @@ layout_type(semantic_checker *checker,
         case TYPE_KIND_U16:
         case TYPE_KIND_U32:
         case TYPE_KIND_U64:
+        case TYPE_KIND_SIZE_T:
                 return 1;
         case TYPE_KIND_PTR:
                 ty->size = sizeof(void *);
