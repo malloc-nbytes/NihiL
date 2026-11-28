@@ -227,6 +227,7 @@ typedef struct {
         stmt *init; // optional
         expr *cond; // optional
         expr *after; // optional
+        stmt *body;
 } stmt_for;
 
 expr_integer *expr_integer_alloc(const token *i, arena *a);
@@ -253,6 +254,6 @@ stmt_return *stmt_return_alloc(expr *e, location loc, arena *a);
 stmt_struct *stmt_struct_alloc(const token *id, struct_member_ar members, location loc, arena *a);
 stmt_exit *stmt_exit_alloc(expr *e, location loc, arena *a);
 stmt_break *stmt_break_alloc(location loc, arena *a);
-stmt_for *stmt_for_alloc(stmt *init, expr *cond, expr *after, location loc, arena *a);
+stmt_for *stmt_for_alloc(stmt *init, expr *cond, expr *after, stmt *body, location loc, arena *a);
 
 #endif // GRAMMAR_H_INCLUDED

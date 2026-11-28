@@ -403,6 +403,7 @@ stmt_for *
 stmt_for_alloc(stmt     *init,
                expr     *cond,
                expr     *after,
+               stmt     *body,
                location  loc,
                arena    *a)
 {
@@ -412,6 +413,7 @@ stmt_for_alloc(stmt     *init,
         s->init = init;
         s->cond = cond;
         s->after = after;
+        s->body = body;
         s->base.k = STMT_KIND_FOR;
         s->base.loc = loc;
         s->base.accept = accept_stmt_for;

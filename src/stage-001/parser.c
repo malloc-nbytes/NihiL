@@ -886,6 +886,65 @@ parse_stmt_break(parser *p)
         return stmt_break_alloc(begin->loc, &p->a);
 }
 
+static stmt_for *
+parse_stmt_for(parser *p)
+{
+        const token *begin;
+        stmt *init;
+        expr *cond;
+        expr *after;
+        stmt *body;
+
+        if (!(begin = expect_keyword(p, KEYWORD_FOR)))
+                return NULL;
+
+        if (!expect(p, TOKEN_KIND_LPAREN))
+                return NULL;
+
+        if (lexer_peek(p->l)->k == TOKEN_KIND_SEMICOLON)
+                init = NULL;
+        else if (lexer_peek(p->l)->k == TOKEN_KIND_KEYWORD
+                 && !strcmp(sv_view(lexer_peek(p->l)->lx), KEYWORD_LET)) {
+                if (!(init = (stmt *)parse_stmt_let(p)))
+                        return NULL;
+        } else {
+                expr *e;
+
+                if (!(e = parse_expr(p)))
+                        return NULL;
+
+                if (!expect(p, TOKEN_KIND_SEMICOLON))
+                        return NULL;
+
+                init = (stmt *)stmt_expr_alloc(e, &p->a);
+        }
+
+        if (lexer_peek(p->l)->k != TOKEN_KIND_SEMICOLON) {
+                if (!(cond = parse_expr(p)))
+                        return NULL;
+        }
+        else
+                cond = NULL;
+
+        if (!expect(p, TOKEN_KIND_SEMICOLON))
+                return NULL;
+
+        if (lexer_peek(p->l)->k != TOKEN_KIND_RPAREN) {
+                if (!(after = parse_expr(p)))
+                        return NULL;
+        }
+        else
+                after = NULL;
+
+        if (!expect(p, TOKEN_KIND_RPAREN))
+                return NULL;
+
+        if (!(body = parse_stmt(p)))
+                return NULL;
+
+        return stmt_for_alloc(init, cond, after, body, begin->loc, &p->a);
+}
+
 static stmt *
 parse_stmt_keyword(parser *p)
 {
@@ -913,6 +972,8 @@ parse_stmt_keyword(parser *p)
                 return (stmt *)parse_stmt_struct(p);
         if (!strcmp(lx, KEYWORD_EXIT))
                 return (stmt *)parse_stmt_exit(p);
+        if (!strcmp(lx, KEYWORD_FOR))
+                return (stmt *)parse_stmt_for(p);
 
         p->error = comperr_from(str_from_fmt("illegal keyword `%s'", lx), hd->loc);
         return NULL;

@@ -1281,7 +1281,27 @@ visit_stmt_break(visitor *v, stmt_break *s)
 static void *
 visit_stmt_for(visitor *v, stmt_for *s)
 {
-        assert(0 && v && s);
+
+        semantic_checker *checker;
+
+        checker = (semantic_checker *)v->context;
+
+        scope_push(checker);
+
+        if (s->init)
+                s->init->accept(s->init, v);
+        if (s->cond)
+                s->cond->accept(s->cond, v);
+
+        ++checker->loop_depth;
+        s->body->accept(s->body, v);
+        --checker->loop_depth;
+
+        if (s->after)
+                s->after->accept(s->after, v);
+
+        scope_pop(checker);
+
         return NULL;
 }
 
