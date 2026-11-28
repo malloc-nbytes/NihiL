@@ -31,6 +31,7 @@ typedef struct {
         scope *global;
         scope *current;
         type *expected_type;
+        size_t loop_depth;
         arena a;
 } semantic_checker;
 

@@ -49,6 +49,39 @@ init_types_translation_unit(void)
 
         g_size_t = (type_size_t *)malloc(sizeof(*g_size_t));
         g_size_t->base.k = TYPE_KIND_SIZE_T;
+
+        init_target_layout();
+}
+
+void
+init_target_layout(void)
+{
+        g_i8->base.size = sizeof(int8_t);
+        g_i8->base.align = _Alignof(int8_t);
+
+        g_i16->base.size = sizeof(int16_t);
+        g_i16->base.align = _Alignof(int16_t);
+
+        g_i32->base.size = sizeof(int32_t);
+        g_i32->base.align = _Alignof(int32_t);
+
+        g_i64->base.size = sizeof(int64_t);
+        g_i64->base.align = _Alignof(int64_t);
+
+        g_u8->base.size = sizeof(uint8_t);
+        g_u8->base.align = _Alignof(uint8_t);
+
+        g_u16->base.size = sizeof(uint16_t);
+        g_u16->base.align = _Alignof(uint16_t);
+
+        g_u32->base.size = sizeof(uint32_t);
+        g_u32->base.align = _Alignof(uint32_t);
+
+        g_u64->base.size = sizeof(uint64_t);
+        g_u64->base.align = _Alignof(uint64_t);
+
+        g_size_t.size = sizeof(size_t);
+        g_size_t.align = _Alignof(size_t);
 }
 
 int
@@ -158,6 +191,7 @@ type_struct_alloc(stmt_struct *declaration,
 
         t = (type_struct *)arena_alloc(a, sizeof(*t));
         t->declaration = declaration;
+        t->layout_state = TYPE_LAYOUT_UNVISITED;
         t->base.k = TYPE_KIND_STRUCT;
 
         return t;

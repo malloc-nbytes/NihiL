@@ -16,6 +16,8 @@
 #define KEYWORD_CAST   "cast"
 #define KEYWORD_NULL   "null"
 #define KEYWORD_SIZEOF "sizeof"
+#define KEYWORD_BREAK  "break"
+#define KEYWORD_FOR    "for"
 
 #define KEYWORDS_CPL { \
         KEYWORD_IF, \
@@ -30,6 +32,8 @@
         KEYWORD_EXIT, \
         KEYWORD_CAST, \
         KEYWORD_NULL, \
+        KEYWORD_BREAK, \
+        KEYWORD_FOR, \
         NULL, \
 }
 

@@ -440,7 +440,12 @@ parse_assignment_expr(parser *p)
         lhs = parse_logical_expr(p);
 
         cur = lexer_peek(p->l);
-        if (cur->k == TOKEN_KIND_EQUALS) {
+        if (cur->k == TOKEN_KIND_EQUALS
+                || cur->k == TOKEN_KIND_PLUS_EQUALS
+                || cur->k == TOKEN_KIND_MINUS_EQUALS
+                || cur->k == TOKEN_KIND_ASTERISK_EQUALS
+                || cur->k == TOKEN_KIND_FSLASH_EQUALS
+                || cur->k == TOKEN_KIND_PERCENT_EQUALS) {
                 token *op;
                 expr *rhs;
 
@@ -879,6 +884,79 @@ parse_stmt_exit(parser *p)
         return stmt_exit_alloc(e, begin->loc, &p->a);
 }
 
+static stmt_break *
+parse_stmt_break(parser *p)
+{
+        const token *begin;
+
+        if (!(begin = expect_keyword(p, KEYWORD_BREAK)))
+                return NULL;
+
+        if (!expect(p, TOKEN_KIND_SEMICOLON))
+                return NULL;
+
+        return stmt_break_alloc(begin->loc, &p->a);
+}
+
+static stmt_for *
+parse_stmt_for(parser *p)
+{
+        const token *begin;
+        stmt *init;
+        expr *cond;
+        expr *after;
+        stmt *body;
+
+        if (!(begin = expect_keyword(p, KEYWORD_FOR)))
+                return NULL;
+
+        if (!expect(p, TOKEN_KIND_LPAREN))
+                return NULL;
+
+        if (lexer_peek(p->l)->k == TOKEN_KIND_SEMICOLON)
+                init = NULL;
+        else if (lexer_peek(p->l)->k == TOKEN_KIND_KEYWORD
+                 && !strcmp(sv_view(lexer_peek(p->l)->lx), KEYWORD_LET)) {
+                if (!(init = (stmt *)parse_stmt_let(p)))
+                        return NULL;
+        } else {
+                expr *e;
+
+                if (!(e = parse_expr(p)))
+                        return NULL;
+
+                if (!expect(p, TOKEN_KIND_SEMICOLON))
+                        return NULL;
+
+                init = (stmt *)stmt_expr_alloc(e, &p->a);
+        }
+
+        if (lexer_peek(p->l)->k != TOKEN_KIND_SEMICOLON) {
+                if (!(cond = parse_expr(p)))
+                        return NULL;
+        }
+        else
+                cond = NULL;
+
+        if (!expect(p, TOKEN_KIND_SEMICOLON))
+                return NULL;
+
+        if (lexer_peek(p->l)->k != TOKEN_KIND_RPAREN) {
+                if (!(after = parse_expr(p)))
+                        return NULL;
+        }
+        else
+                after = NULL;
+
+        if (!expect(p, TOKEN_KIND_RPAREN))
+                return NULL;
+
+        if (!(body = parse_stmt(p)))
+                return NULL;
+
+        return stmt_for_alloc(init, cond, after, body, begin->loc, &p->a);
+}
+
 static stmt *
 parse_stmt_keyword(parser *p)
 {
@@ -900,10 +978,14 @@ parse_stmt_keyword(parser *p)
                 return (stmt *)parse_stmt_if(p);
         if (!strcmp(lx, KEYWORD_WHILE))
                 return (stmt *)parse_stmt_while(p);
+        if (!strcmp(lx, KEYWORD_BREAK))
+                return (stmt *)parse_stmt_break(p);
         if (!strcmp(lx, KEYWORD_STRUCT))
                 return (stmt *)parse_stmt_struct(p);
         if (!strcmp(lx, KEYWORD_EXIT))
                 return (stmt *)parse_stmt_exit(p);
+        if (!strcmp(lx, KEYWORD_FOR))
+                return (stmt *)parse_stmt_for(p);
 
         p->error = comperr_from(str_from_fmt("illegal keyword `%s'", lx), hd->loc);
         return NULL;
