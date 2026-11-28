@@ -847,6 +847,37 @@ visit_expr_null(visitor *v, expr_null *e)
 }
 
 static void *
+visit_expr_sizeof(visitor *v, expr_sizeof *e)
+{
+        semantic_checker *checker;
+        type *of_ty;
+
+        checker = (semantic_checker *)v->context;
+        of_ty = (type *)e->of->accept(e->of, v);
+
+        if (of_ty->k == TYPE_KIND_VOID
+            || of_ty->k == TYPE_KIND_PROC
+            || of_ty->k == TYPE_KIND_NEVER) {
+                str tystr;
+
+                tystr = type_to_str(of_ty);
+
+                array_append(checker->errors,
+                             comperr_from(str_from_fmt("cannot get the size of expression of type `%s'",
+                                                       tystr.chars),
+                                          e->of->loc));
+
+                str_destroy(&tystr);
+
+                e->base.ty = (type *)type_void_alloc();
+                return (void *)e->base.ty;
+        }
+
+        e->base.ty = (type *)type_size_t_alloc();
+        return (void *)e->base.ty;
+}
+
+static void *
 visit_stmt_expr(visitor *v, stmt_expr *s)
 {
         s->e->accept(s->e, v);
@@ -1109,6 +1140,7 @@ layout_type(semantic_checker *checker,
         case TYPE_KIND_U16:
         case TYPE_KIND_U32:
         case TYPE_KIND_U64:
+        case TYPE_KIND_SIZE_T:
                 return 1;
         case TYPE_KIND_PTR:
                 ty->size = sizeof(void *);
@@ -1354,6 +1386,7 @@ semantic_analysis(MOVE(parser *p))
                            visit_expr_index,
                            visit_expr_cast,
                            visit_expr_null,
+                           visit_expr_sizeof,
                            visit_stmt_expr,
                            visit_stmt_let,
                            visit_stmt_block,

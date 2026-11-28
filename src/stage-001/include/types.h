@@ -7,15 +7,16 @@
 
 #include <stddef.h>
 
-#define TYPE_VOID "void"
-#define TYPE_I8   "i8"
-#define TYPE_I16  "i16"
-#define TYPE_I32  "i32"
-#define TYPE_I64  "i64"
-#define TYPE_U8   "u8"
-#define TYPE_U16  "u16"
-#define TYPE_U32  "u32"
-#define TYPE_U64  "u64"
+#define TYPE_VOID   "void"
+#define TYPE_I8     "i8"
+#define TYPE_I16    "i16"
+#define TYPE_I32    "i32"
+#define TYPE_I64    "i64"
+#define TYPE_U8     "u8"
+#define TYPE_U16    "u16"
+#define TYPE_U32    "u32"
+#define TYPE_U64    "u64"
+#define TYPE_SIZE_T "size_t"
 
 #define TYPES_CPL { \
         TYPE_VOID, \
@@ -27,6 +28,7 @@
         TYPE_U16, \
         TYPE_U32, \
         TYPE_U64, \
+        TYPE_SIZE_T, \
         NULL, \
 }
 
@@ -39,6 +41,7 @@ typedef enum {
         TYPE_KIND_U16,
         TYPE_KIND_U32,
         TYPE_KIND_U64,
+        TYPE_KIND_SIZE_T,
         __TYPE_INTEGERS, // for comparisons
 
         TYPE_KIND_VOID,
@@ -108,6 +111,8 @@ typedef struct {
         size_t len;
 } type_array;
 
+typedef struct { type base; } type_size_t;
+
 void init_types_translation_unit(void);
 void init_target_layout(void);
 
@@ -120,6 +125,7 @@ type_u8 *type_u8_alloc(void);
 type_u16 *type_u16_alloc(void);
 type_u32 *type_u32_alloc(void);
 type_u64 *type_u64_alloc(void);
+type_size_t *type_size_t_alloc(void);
 type_ptr *type_ptr_alloc(type *to, arena *a);
 type_proc *type_proc_alloc(type *ty, typep_ar tys, int variadic, arena *a);
 type_struct *type_struct_alloc(stmt_struct *declaration, arena *a);

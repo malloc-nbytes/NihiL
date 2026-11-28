@@ -42,7 +42,7 @@
   (defconst NihiL-keywords
     '("if" "else" "while" "let" "for" "proc" "return" "mut" "break" "macro" "exit"
       "extern" "enum" "struct" "import" "ref" "end" "export" "embed" "true" "false"
-      "def" "in" "null" "type" "module" "where" "continue" "cast")
+      "def" "in" "null" "type" "module" "where" "continue" "cast" "sizeof")
     "Non-type keywords for NihiL mode."))
 
 (defconst NihiL-highlights

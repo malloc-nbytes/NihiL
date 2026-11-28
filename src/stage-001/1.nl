@@ -35,6 +35,8 @@ export proc _start(): i32
         let one: u8 = 1;
         let two: i32 = cast<i32>(one);
 
+        let size_test: i32 = cast<size_t>(sizeof *ptr);
+
         let x: i32 = 0;
         x += 1;
 

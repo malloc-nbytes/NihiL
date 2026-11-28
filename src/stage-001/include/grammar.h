@@ -28,6 +28,7 @@ typedef enum {
         EXPR_KIND_INDEX,
         EXPR_KIND_CAST,
         EXPR_KIND_NULL,
+        EXPR_KIND_SIZEOF,
 } expr_kind;
 
 typedef enum {
@@ -133,6 +134,11 @@ typedef struct {
 typedef struct {
         expr base;
 } expr_null;
+
+typedef struct {
+        expr base;
+        expr *of;
+} expr_sizeof;
 
 typedef struct stmt {
         stmt_kind k;
@@ -243,6 +249,7 @@ expr_array_literal *expr_array_literal_alloc(exprp_ar exprs, location loc, arena
 expr_index *expr_index_alloc(expr *lhs, expr *idx, location loc, arena *a);
 expr_cast *expr_cast_alloc(type *to, expr *rhs, location loc, arena *a);
 expr_null *expr_null_alloc(location loc, arena *a);
+expr_sizeof *expr_sizeof_alloc(expr *of, location loc, arena *a);
 
 stmt_expr *stmt_expr_alloc(expr *e, arena *a);
 stmt_let *stmt_let_alloc(const token *id, type *ty, expr *e, location loc, arena *a);
