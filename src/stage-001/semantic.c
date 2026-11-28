@@ -1278,6 +1278,13 @@ visit_stmt_break(visitor *v, stmt_break *s)
         return NULL;
 }
 
+static void *
+visit_stmt_for(visitor *v, stmt_for *s)
+{
+        assert(0 && v && s);
+        return NULL;
+}
+
 semantic_checker
 semantic_analysis(MOVE(parser *p))
 {
@@ -1322,7 +1329,8 @@ semantic_analysis(MOVE(parser *p))
                            visit_stmt_return,
                            visit_stmt_struct,
                            visit_stmt_exit,
-                           visit_stmt_break);
+                           visit_stmt_break,
+                           visit_stmt_for);
 
         for (size_t i = 0; i < c.p->stmts.len; ++i)
                 c.p->stmts.data[i]->accept(c.p->stmts.data[i], &v);

@@ -25,7 +25,8 @@ visitor_create(void                          *context,
                visit_stmt_return_sig          visit_stmt_return,
                visit_stmt_struct_sig          visit_stmt_struct,
                visit_stmt_exit_sig            visit_stmt_exit,
-               visit_stmt_break_sig           visit_stmt_break)
+               visit_stmt_break_sig           visit_stmt_break,
+               visit_stmt_for_sig             visit_stmt_for)
 {
         return (visitor) {
                 .context = context,
@@ -53,6 +54,7 @@ visitor_create(void                          *context,
                 .visit_stmt_struct = visit_stmt_struct,
                 .visit_stmt_exit = visit_stmt_exit,
                 .visit_stmt_break = visit_stmt_break,
+                .visit_stmt_for = visit_stmt_for,
         };
 }
 
@@ -237,5 +239,13 @@ accept_stmt_break(stmt *s, visitor *v)
 {
         if (v->visit_stmt_break)
                 return v->visit_stmt_break(v, (stmt_break *)s);
+        return NULL;
+}
+
+void *
+accept_stmt_for(stmt *s, visitor *v)
+{
+        if (v->visit_stmt_for)
+                return v->visit_stmt_for(v, (stmt_for *)s);
         return NULL;
 }

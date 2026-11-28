@@ -398,3 +398,23 @@ stmt_break_alloc(location loc, arena *a)
 
         return s;
 }
+
+stmt_for *
+stmt_for_alloc(stmt     *init,
+               expr     *cond,
+               expr     *after,
+               location  loc,
+               arena    *a)
+{
+        stmt_for *s;
+
+        s = (stmt_for *)arena_alloc(a, sizeof(*s));
+        s->init = init;
+        s->cond = cond;
+        s->after = after;
+        s->base.k = STMT_KIND_FOR;
+        s->base.loc = loc;
+        s->base.accept = accept_stmt_for;
+
+        return s;
+}
