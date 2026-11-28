@@ -40,6 +40,7 @@ typedef enum {
         STMT_KIND_RETURN,
         STMT_KIND_STRUCT,
         STMT_KIND_EXIT,
+        STMT_KIND_BREAK,
 } stmt_kind;
 
 typedef struct expr {
@@ -216,6 +217,10 @@ typedef struct {
         expr *e;
 } stmt_exit;
 
+typedef struct {
+        stmt base;
+} stmt_break;
+
 expr_integer *expr_integer_alloc(const token *i, arena *a);
 expr_string *expr_string_alloc(const token *s, arena *a);
 expr_identifier *expr_identifier_alloc(const token *id, arena *a);
@@ -239,5 +244,6 @@ stmt_while *stmt_while_alloc(expr *e, stmt *body, location loc, arena *a);
 stmt_return *stmt_return_alloc(expr *e, location loc, arena *a);
 stmt_struct *stmt_struct_alloc(const token *id, struct_member_ar members, location loc, arena *a);
 stmt_exit *stmt_exit_alloc(expr *e, location loc, arena *a);
+stmt_break *stmt_break_alloc(location loc, arena *a);
 
 #endif // GRAMMAR_H_INCLUDED

@@ -385,3 +385,16 @@ stmt_exit_alloc(expr *e, location loc, arena *a)
 
         return s;
 }
+
+stmt_break *
+stmt_break_alloc(location loc, arena *a)
+{
+        stmt_break *s;
+
+        s = (stmt_break *)arena_alloc(a, sizeof(*s));
+        s->base.k = STMT_KIND_BREAK;
+        s->base.loc = loc;
+        s->base.accept = accept_stmt_break;
+
+        return s;
+}

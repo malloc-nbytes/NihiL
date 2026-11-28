@@ -26,6 +26,7 @@ typedef void *(*visit_stmt_while_sig)(visitor *, stmt_while *);
 typedef void *(*visit_stmt_return_sig)(visitor *, stmt_return *);
 typedef void *(*visit_stmt_struct_sig)(visitor *, stmt_struct *);
 typedef void *(*visit_stmt_exit_sig)(visitor *, stmt_exit *);
+typedef void *(*visit_stmt_break_sig)(visitor *, stmt_break *);
 
 typedef struct visitor {
         void *context;
@@ -53,6 +54,7 @@ typedef struct visitor {
         visit_stmt_return_sig visit_stmt_return;
         visit_stmt_struct_sig visit_stmt_struct;
         visit_stmt_exit_sig visit_stmt_exit;
+        visit_stmt_break_sig visit_stmt_break;
 } visitor;
 
 visitor
@@ -79,7 +81,8 @@ visitor_create(void                          *context,
                visit_stmt_while_sig           visit_stmt_while,
                visit_stmt_return_sig          visit_stmt_return,
                visit_stmt_struct_sig          visit_stmt_struct,
-               visit_stmt_exit_sig            visit_stmt_exit);
+               visit_stmt_exit_sig            visit_stmt_exit,
+               visit_stmt_break_sig           visit_stmt_break);
 
 void *accept_expr_integer(expr *e, visitor *v);
 void *accept_expr_string(expr *e, visitor *v);
@@ -104,5 +107,6 @@ void *accept_stmt_while(stmt *s, visitor *v);
 void *accept_stmt_return(stmt *s, visitor *v);
 void *accept_stmt_struct(stmt *s, visitor *v);
 void *accept_stmt_exit(stmt *s, visitor *v);
+void *accept_stmt_break(stmt *s, visitor *v);
 
 #endif // VISITOR_H_INCLUDED

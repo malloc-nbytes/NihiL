@@ -872,6 +872,20 @@ parse_stmt_exit(parser *p)
         return stmt_exit_alloc(e, begin->loc, &p->a);
 }
 
+static stmt_break *
+parse_stmt_break(parser *p)
+{
+        const token *begin;
+
+        if (!(begin = expect_keyword(p, KEYWORD_BREAK)))
+                return NULL;
+
+        if (!expect(p, TOKEN_KIND_SEMICOLON))
+                return NULL;
+
+        return stmt_break_alloc(begin->loc, &p->a);
+}
+
 static stmt *
 parse_stmt_keyword(parser *p)
 {
@@ -893,6 +907,8 @@ parse_stmt_keyword(parser *p)
                 return (stmt *)parse_stmt_if(p);
         if (!strcmp(lx, KEYWORD_WHILE))
                 return (stmt *)parse_stmt_while(p);
+        if (!strcmp(lx, KEYWORD_BREAK))
+                return (stmt *)parse_stmt_break(p);
         if (!strcmp(lx, KEYWORD_STRUCT))
                 return (stmt *)parse_stmt_struct(p);
         if (!strcmp(lx, KEYWORD_EXIT))

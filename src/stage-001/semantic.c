@@ -899,6 +899,7 @@ visit_stmt_proc(visitor *v, stmt_proc *s)
         typep_ar param_tys;
         type_proc *proc_ty;
         type *old_expected_type;
+        size_t old_loop_depth;
 
         checker = (semantic_checker *)v->context;
         param_tys = array_empty_explicit(typep_ar);
@@ -947,8 +948,14 @@ visit_stmt_proc(visitor *v, stmt_proc *s)
         }
 
         old_expected_type = checker->expected_type;
+        old_loop_depth = checker->loop_depth;
+
         checker->expected_type = s->ty;
+        checker->loop_depth = 0;
+
         s->body->base.accept((stmt *)s->body, v);
+
+        checker->loop_depth = old_loop_depth;
         checker->expected_type = old_expected_type;
 
         scope_pop(checker);
@@ -981,8 +988,15 @@ visit_stmt_if(visitor *v, stmt_if *s)
 static void *
 visit_stmt_while(visitor *v, stmt_while *s)
 {
+        semantic_checker *checker;
+
+        checker = (semantic_checker *)v->context;
+
         s->e->accept(s->e, v);
+
+        ++checker->loop_depth;
         s->body->accept(s->body, v);
+        --checker->loop_depth;
 
         return NULL;
 }
@@ -1248,6 +1262,22 @@ visit_stmt_exit(visitor *v, stmt_exit *s)
         return NULL;
 }
 
+static void *
+visit_stmt_break(visitor *v, stmt_break *s)
+{
+        semantic_checker *checker;
+
+        checker = (semantic_checker *)v->context;
+
+        if (checker->loop_depth == 0) {
+                array_append(checker->errors,
+                             comperr_from(str_from("break statement outside a loop"),
+                                          s->base.loc));
+        }
+
+        return NULL;
+}
+
 semantic_checker
 semantic_analysis(MOVE(parser *p))
 {
@@ -1261,6 +1291,7 @@ semantic_analysis(MOVE(parser *p))
                 .global = NULL,
                 .current = NULL,
                 .expected_type = NULL,
+                .loop_depth = 0,
                 .a = (arena) {0},
         };
 
@@ -1290,7 +1321,8 @@ semantic_analysis(MOVE(parser *p))
                            visit_stmt_while,
                            visit_stmt_return,
                            visit_stmt_struct,
-                           visit_stmt_exit);
+                           visit_stmt_exit,
+                           visit_stmt_break);
 
         for (size_t i = 0; i < c.p->stmts.len; ++i)
                 c.p->stmts.data[i]->accept(c.p->stmts.data[i], &v);

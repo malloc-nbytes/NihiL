@@ -15,6 +15,7 @@
 #define KEYWORD_EXIT   "exit"
 #define KEYWORD_CAST   "cast"
 #define KEYWORD_NULL   "null"
+#define KEYWORD_BREAK  "break"
 
 #define KEYWORDS_CPL { \
         KEYWORD_IF, \
@@ -29,6 +30,7 @@
         KEYWORD_EXIT, \
         KEYWORD_CAST, \
         KEYWORD_NULL, \
+        KEYWORD_BREAK, \
         NULL, \
 }
 
