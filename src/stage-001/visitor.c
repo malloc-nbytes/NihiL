@@ -15,6 +15,7 @@ visitor_create(void                          *context,
                visit_expr_index_sig           visit_expr_index,
                visit_expr_cast_sig            visit_expr_cast,
                visit_expr_null_sig            visit_expr_null,
+               visit_expr_sizeof_sig          visit_expr_sizeof,
 
                visit_stmt_expr_sig            visit_stmt_expr,
                visit_stmt_let_sig             visit_stmt_let,
@@ -41,6 +42,7 @@ visitor_create(void                          *context,
                 .visit_expr_index = visit_expr_index,
                 .visit_expr_cast = visit_expr_cast,
                 .visit_expr_null = visit_expr_null,
+                .visit_expr_sizeof = visit_expr_sizeof,
 
                 .visit_stmt_expr = visit_stmt_expr,
                 .visit_stmt_let = visit_stmt_let,
@@ -155,6 +157,14 @@ accept_expr_null(expr *e, visitor *v)
 {
         if (v->visit_expr_null)
                 return v->visit_expr_null(v, (expr_null *)e);
+        return NULL;
+}
+
+void *
+accept_expr_sizeof(expr *e, visitor *v)
+{
+        if (v->visit_expr_sizeof)
+                return v->visit_expr_sizeof(v, (expr_sizeof *)e);
         return NULL;
 }
 

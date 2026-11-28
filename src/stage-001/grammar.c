@@ -226,6 +226,23 @@ expr_null_alloc(location loc, arena *a)
         return e;
 }
 
+expr_sizeof *
+expr_sizeof_alloc(expr     *of,
+                  location  loc,
+                  arena    *a)
+{
+        expr_sizeof *e;
+
+        e = (expr_sizeof *)arena_alloc(a, sizeof(*e));
+        e->of = of;
+        e->base.k = EXPR_KIND_SIZEOF;
+        e->base.loc = loc;
+        e->base.ty = NULL;
+        e->base.accept = accept_expr_sizeof;
+
+        return e;
+}
+
 stmt_expr *
 stmt_expr_alloc(expr *e, arena *a)
 {

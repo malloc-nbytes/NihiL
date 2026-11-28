@@ -15,6 +15,7 @@ static type_u8 *g_u8 = NULL;
 static type_u16 *g_u16 = NULL;
 static type_u32 *g_u32 = NULL;
 static type_u64 *g_u64 = NULL;
+static type_size_t *g_size_t = NULL;
 
 void
 init_types_translation_unit(void)
@@ -45,6 +46,9 @@ init_types_translation_unit(void)
 
         g_u64 = (type_u64 *)malloc(sizeof(*g_u64));
         g_u64->base.k = TYPE_KIND_U64;
+
+        g_size_t = (type_size_t *)malloc(sizeof(*g_size_t));
+        g_size_t->base.k = TYPE_KIND_SIZE_T;
 }
 
 int
@@ -112,6 +116,12 @@ type_u64 *
 type_u64_alloc(void)
 {
         return g_u64;
+}
+
+type_size_t *
+type_size_t_alloc(void)
+{
+        return g_size_t;
 }
 
 type_ptr *
@@ -289,6 +299,8 @@ type_to_str(const type *const ty)
                 return str_from("u32");
         case TYPE_KIND_U64:
                 return str_from("u64");
+        case TYPE_KIND_SIZE_T:
+                return str_from("size_t");
         case TYPE_KIND_VOID:
                 return str_from("void");
         case TYPE_KIND_PTR: {

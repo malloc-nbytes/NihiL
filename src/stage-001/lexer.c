@@ -297,6 +297,8 @@ lex_file(const char *path, MOVE(char *src))
                                 t->k = TOKEN_KIND_KEYWORD;
                         else if (is_type(sv_view(t->lx)))
                                 t->k = TOKEN_KIND_TYPE;
+                        else if (is_compiler_intrinsic(sv_view(t->lx)))
+                                t->k = TOKEN_KIND_KEYWORD;
                         array_append(l.ts, t);
                         i += len;
                         c += len;

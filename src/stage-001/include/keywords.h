@@ -15,6 +15,7 @@
 #define KEYWORD_EXIT   "exit"
 #define KEYWORD_CAST   "cast"
 #define KEYWORD_NULL   "null"
+#define KEYWORD_SIZEOF "sizeof"
 
 #define KEYWORDS_CPL { \
         KEYWORD_IF, \
@@ -32,6 +33,12 @@
         NULL, \
 }
 
+#define KEYWORD_COMPILER_INTRINSICS { \
+        KEYWORD_SIZEOF, \
+        NULL, \
+}
+
 int is_keyword(const char *s);
+int is_compiler_intrinsic(const char *s);
 
 #endif // KEYWORDS_H_INCLUDED

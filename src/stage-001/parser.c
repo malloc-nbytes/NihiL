@@ -294,6 +294,16 @@ parse_unary_expr(parser *p)
         const token *op;
         expr *rhs;
 
+        if (lexer_peek(p->l)->k == TOKEN_KIND_KEYWORD
+            && !strcmp(sv_view(lexer_peek(p->l)->lx), KEYWORD_SIZEOF)) {
+                op = lexer_next(p->l); // sizeof
+
+                if (!(rhs = parse_unary_expr(p)))
+                        return NULL;
+
+                return (expr *)expr_sizeof_alloc(rhs, op->loc, &p->a);
+        }
+
         if (lexer_peek(p->l)->k != TOKEN_KIND_ASTERISK
             && lexer_peek(p->l)->k != TOKEN_KIND_AMPERSAND)
                 return parse_postfix_expr(p);
@@ -495,6 +505,8 @@ parse_type(parser *p)
                         base = (type *)type_u32_alloc();
                 else if (!strcmp(lx, TYPE_U64))
                         base = (type *)type_u64_alloc();
+                else if (!strcmp(lx, TYPE_SIZE_T))
+                        base = (type *)type_size_t_alloc();
                 else
                         fatal("unhandled type");
         }
@@ -904,7 +916,8 @@ parse_stmt(parser *p)
 
         hd = lexer_peek(p->l);
 
-        if (hd->k == TOKEN_KIND_KEYWORD)
+        if (hd->k == TOKEN_KIND_KEYWORD
+            && !is_compiler_intrinsic(sv_view(hd->lx)))
                 return parse_stmt_keyword(p);
         if (hd->k == TOKEN_KIND_LCURLY)
                 return (stmt *)parse_stmt_block(p);
