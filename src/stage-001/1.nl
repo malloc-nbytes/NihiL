@@ -33,7 +33,6 @@ export proc _start(): i32
 
         let x: i32 = 0;
         x += 1;
-        x *= one;
 
         return 0;
 }

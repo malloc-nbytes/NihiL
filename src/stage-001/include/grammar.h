@@ -197,6 +197,7 @@ typedef struct {
 typedef struct struct_member {
         const token *id;
         type *ty;
+        size_t offset;
         binding *bind;
 } struct_member;
 

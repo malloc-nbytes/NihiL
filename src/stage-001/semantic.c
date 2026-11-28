@@ -5,6 +5,7 @@
 #include "visitor.h"
 
 #include <assert.h>
+#include <stdint.h>
 #include <string.h>
 
 static void
@@ -1039,6 +1040,159 @@ visit_stmt_return(visitor *v, stmt_return *s)
         return NULL;
 }
 
+static int
+align_up(size_t  value,
+         size_t  align,
+         size_t *result)
+{
+        size_t remainder;
+        size_t padding;
+
+        assert(align != 0);
+
+        remainder = value % align;
+        if (remainder == 0) {
+                *result = value;
+                return 1;
+        }
+
+        padding = align - remainder;
+        if (value > SIZE_MAX - padding)
+                return 0;
+
+        *result = value + padding;
+
+        return 1;
+}
+
+static int
+layout_type(semantic_checker *checker,
+            type             *ty,
+            location          loc)
+{
+        switch (ty->k) {
+        case __TYPE_INTEGERS:
+                assert(!"cannot process __TYPE_KIND_INTEGERS");
+        case TYPE_KIND_I8:
+        case TYPE_KIND_I16:
+        case TYPE_KIND_I32:
+        case TYPE_KIND_I64:
+        case TYPE_KIND_U8:
+        case TYPE_KIND_U16:
+        case TYPE_KIND_U32:
+        case TYPE_KIND_U64:
+                return 1;
+        case TYPE_KIND_PTR:
+                ty->size = sizeof(void *);
+                ty->align = _Alignof(void *);
+                return 1;
+        case TYPE_KIND_ARRAY: {
+                type_array *array;
+                size_t size;
+
+                array = (type_array *)ty;
+
+                if (!layout_type(checker, array->of, loc))
+                        return 0;
+
+                if (array->len != 0
+                     && array->of->size > SIZE_MAX / array->len) {
+                        array_append(checker->errors,
+                                     comperr_from(str_from("array size overflows target address space"),
+                                                  loc));
+                        return 0;
+                }
+
+                size = array->of->size * array->len;
+                ty->size = size;
+                ty->align = array->of->align;
+
+                return 1;
+        }
+        case TYPE_KIND_STRUCT: {
+                type_struct *struct_ty;
+                stmt_struct *declaration;
+                size_t size;
+                size_t align;
+
+                struct_ty = (type_struct *)ty;
+                declaration = struct_ty->declaration;
+
+                if (struct_ty->layout_state == TYPE_LAYOUT_DONE)
+                        return 1;
+                if (struct_ty->layout_state == TYPE_LAYOUT_ERROR)
+                        return 0;
+                if (struct_ty->layout_state == TYPE_LAYOUT_VISITING) {
+                        array_append(checker->errors,
+                                     comperr_from(str_from("structure has infinite size"),
+                                                  loc));
+                        struct_ty->layout_state = TYPE_LAYOUT_ERROR;
+                        return 0;
+                }
+
+                struct_ty->layout_state = TYPE_LAYOUT_VISITING;
+                size = 0;
+                align = 1;
+
+                for (size_t i = 0; i < declaration->members.len; ++i) {
+                        struct_member *member;
+                        size_t member_offset;
+                        size_t member_end;
+
+                        member = &declaration->members.data[i];
+
+                        if (!layout_type(checker, member->ty, member->id->loc)) {
+                                struct_ty->layout_state = TYPE_LAYOUT_ERROR;
+                                return 0;
+                        }
+
+                        if (!align_up(size, member->ty->align, &member_offset)
+                            || member_offset > SIZE_MAX - member->ty->size) {
+                                array_append(checker->errors,
+                                             comperr_from(str_from("structure size overflows target address space"),
+                                                          member->id->loc));
+                                struct_ty->layout_state = TYPE_LAYOUT_ERROR;
+                                return 0;
+                        }
+
+                        member_end = member_offset + member->ty->size;
+                        member->offset = member_offset;
+                        size = member_end;
+
+                        if (member->ty->align > align)
+                                align = member->ty->align;
+                }
+
+                if (!align_up(size, align, &size)) {
+                        array_append(checker->errors,
+                                     comperr_from(str_from("structure size overflows target address space"),
+                                                  declaration->base.loc));
+                        struct_ty->layout_state = TYPE_LAYOUT_ERROR;
+                        return 0;
+                }
+
+                struct_ty->base.size = size;
+                struct_ty->base.align = align;
+                struct_ty->layout_state = TYPE_LAYOUT_DONE;
+
+                return 1;
+        }
+        case TYPE_KIND_VOID:
+        case TYPE_KIND_PROC:
+        case TYPE_KIND_NEVER:
+                array_append(checker->errors,
+                             comperr_from(str_from("type does not denote a complete object"),
+                                          loc));
+                return 0;
+        case TYPE_KIND_NAMED:
+                assert(!"named type reached layout after semantic resolution");
+                return 0;
+        }
+
+        assert(!"unknown type kind");
+        return 0;
+}
+
 static void *
 visit_stmt_struct(visitor *v, stmt_struct *s)
 {
@@ -1058,12 +1212,6 @@ visit_stmt_struct(visitor *v, stmt_struct *s)
                 if (member->ty->k == TYPE_KIND_VOID) {
                         array_append(checker->errors,
                                      comperr_from(str_from("structure members may not be of type `void'"),
-                                                  member->id->loc));
-                }
-
-                if (member->ty == (type *)s->ty) {
-                        array_append(checker->errors,
-                                     comperr_from(str_from("cannot have a structure of infinite size"),
                                                   member->id->loc));
                 }
 
@@ -1146,6 +1294,15 @@ semantic_analysis(MOVE(parser *p))
 
         for (size_t i = 0; i < c.p->stmts.len; ++i)
                 c.p->stmts.data[i]->accept(c.p->stmts.data[i], &v);
+
+        for (size_t i = 0; i < c.p->stmts.len; ++i) {
+                stmt *s;
+
+                s = c.p->stmts.data[i];
+
+                if (s->k == STMT_KIND_STRUCT)
+                        layout_type(&c, (type *)((stmt_struct *)s)->ty, s->loc);
+        }
 
         return c;
 }

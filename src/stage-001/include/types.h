@@ -50,7 +50,19 @@ typedef enum {
         TYPE_KIND_ARRAY,
 } type_kind;
 
-typedef struct { type_kind k; } type;
+typedef enum {
+        TYPE_LAYOUT_UNVISITED = 0,
+        TYPE_LAYOUT_VISITING,
+        TYPE_LAYOUT_DONE,
+        TYPE_LAYOUT_ERROR,
+} type_layout_state;
+
+typedef struct {
+        type_kind k;
+        size_t size;
+        size_t align;
+} type;
+
 ARRAY_DEFINE(type *, typep_ar);
 
 typedef struct { type base; } type_void;
@@ -79,6 +91,7 @@ typedef struct stmt_struct stmt_struct;
 typedef struct {
         type base;
         stmt_struct *declaration;
+        type_layout_state layout_state;
 } type_struct;
 
 typedef struct token token;
@@ -96,6 +109,7 @@ typedef struct {
 } type_array;
 
 void init_types_translation_unit(void);
+void init_target_layout(void);
 
 type_void *type_void_alloc(void);
 type_i8 *type_i8_alloc(void);
