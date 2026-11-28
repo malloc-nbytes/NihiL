@@ -47,6 +47,17 @@ operator_will_assign(token_kind k)
                 || k == TOKEN_KIND_TILDE_EQUALS;
 }
 
+static int
+operator_is_comparison(token_kind k)
+{
+        return k == TOKEN_KIND_LESSTHAN
+                || k == TOKEN_KIND_LESSTHAN_EQUALS
+                || k == TOKEN_KIND_GREATERTHAN
+                || k == TOKEN_KIND_GREATERTHAN_EQUALS
+                || k == TOKEN_KIND_DOUBLE_EQUALS
+                || k == TOKEN_KIND_BANG_EQUALS;
+}
+
 static binding *
 declare(semantic_checker *checker,
         const token      *id,
@@ -345,7 +356,10 @@ visit_expr_binary(visitor *v, expr_binary *e)
                 str_destroy(&rhs_ty_str);
         }
 
-        e->base.ty = lhs_ty;
+        if (operator_is_comparison(e->op->k))
+                e->base.ty = (type *)type_i32_alloc();
+        else
+                e->base.ty = lhs_ty;
 
         return (void *)e->base.ty;
 }

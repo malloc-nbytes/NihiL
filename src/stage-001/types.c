@@ -294,6 +294,15 @@ type_implements_operator(const type *const ty,
                 return ty->k < __TYPE_INTEGERS;
         }
 
+        if (k == TOKEN_KIND_LESSTHAN
+            || k == TOKEN_KIND_LESSTHAN_EQUALS
+            || k == TOKEN_KIND_GREATERTHAN
+            || k == TOKEN_KIND_GREATERTHAN_EQUALS
+            || k == TOKEN_KIND_DOUBLE_EQUALS
+            || k == TOKEN_KIND_BANG_EQUALS) {
+                return ty->k < __TYPE_INTEGERS;
+        }
+
         if (k == TOKEN_KIND_EQUALS)
                 return 1;
 
