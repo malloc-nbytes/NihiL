@@ -8,6 +8,11 @@
 #include <stdint.h>
 #include <string.h>
 
+static int
+layout_type(semantic_checker *checker,
+            type             *ty,
+            location          loc);
+
 static void
 scope_push(semantic_checker *checker)
 {
@@ -869,6 +874,11 @@ visit_expr_sizeof(visitor *v, expr_sizeof *e)
 
                 str_destroy(&tystr);
 
+                e->base.ty = (type *)type_void_alloc();
+                return (void *)e->base.ty;
+        }
+
+        if (!layout_type(checker, of_ty, e->of->loc)) {
                 e->base.ty = (type *)type_void_alloc();
                 return (void *)e->base.ty;
         }

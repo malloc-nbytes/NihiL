@@ -55,8 +55,6 @@ dkms.conf
 *.dwo
 
 # other
-/src/config.mk
-/src/include/config.h
 /src/bin
 *.cmi
 *.cmx

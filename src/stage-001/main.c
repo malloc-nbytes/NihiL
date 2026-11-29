@@ -1,6 +1,7 @@
 #include "lexer.h"
 #include "parser.h"
 #include "semantic.h"
+#include "tac.h"
 #include "mem.h"
 #include "types.h"
 #include "io.h"
@@ -35,6 +36,10 @@ main(void)
                                 comperr_format(checker.errors.data[i]));
                 return 1;
         }
+
+        tac_program tac = tac_compile(&checker);
+        tac_dump(&tac, stdout);
+        tac_destroy(&tac);
 
         return 0;
 }
