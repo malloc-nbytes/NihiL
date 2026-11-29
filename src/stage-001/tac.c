@@ -30,7 +30,8 @@ typedef struct {
 static tac_value *
 value_alloc(tac_builder    *builder,
             tac_value_kind  k,
-            sv              name)
+            sv              name,
+            type           *ty)
 {
         tac_value *value;
 
@@ -39,6 +40,7 @@ value_alloc(tac_builder    *builder,
         value->k = k;
         value->id = builder->next_value_id++;
         value->name = name;
+        value->ty = ty;
         value->integer = 0;
 
         return value;
@@ -46,11 +48,12 @@ value_alloc(tac_builder    *builder,
 
 static tac_value *
 integer_alloc(tac_builder *builder,
+              expr        *expression,
               int64_t      integer)
 {
         tac_value *value;
 
-        value = value_alloc(builder, TAC_VALUE_INTEGER, (sv) {0});
+        value = value_alloc(builder, TAC_VALUE_INTEGER, (sv) {0}, expression->ty);
         value->integer = integer;
 
         return value;
@@ -58,9 +61,10 @@ integer_alloc(tac_builder *builder,
 
 static tac_value *
 string_alloc(tac_builder *builder,
+             expr        *expression,
              const token *t)
 {
-        return value_alloc(builder, TAC_VALUE_STRING, t->lx);
+        return value_alloc(builder, TAC_VALUE_STRING, t->lx, expression->ty);
 }
 
 static tac_block *
@@ -115,12 +119,13 @@ static tac_value *
 emit_binary(tac_builder     *builder,
             tac_binary_kind  k,
             tac_value       *lhs,
-            tac_value       *rhs)
+            tac_value       *rhs,
+            type            *result_ty)
 {
         tac_instruction instruction;
         tac_value *result;
 
-        result = value_alloc(builder, TAC_VALUE_TEMP, (sv) {0});
+        result = value_alloc(builder, TAC_VALUE_TEMP, (sv) {0}, result_ty);
 
         instruction.k = TAC_INSTRUCTION_BINARY;
         instruction.binary.dst = result;
@@ -137,13 +142,14 @@ static tac_value *
 emit_call(tac_builder   *builder,
           tac_value     *callee,
           tac_valuep_ar  args,
-          int            returns_value)
+          int            returns_value,
+          type          *result_ty)
 {
         tac_instruction instruction;
         tac_value *result;
 
         result = returns_value
-                ? value_alloc(builder, TAC_VALUE_TEMP, (sv) {0})
+                ? value_alloc(builder, TAC_VALUE_TEMP, (sv) {0}, result_ty)
                 : NULL;
 
         instruction.k = TAC_INSTRUCTION_CALL;
@@ -240,7 +246,7 @@ local_declare(tac_builder *builder,
 
         assert(bind != NULL);
 
-        value = value_alloc(builder, TAC_VALUE_LOCAL, bind->id->lx);
+        value = value_alloc(builder, TAC_VALUE_LOCAL, bind->id->lx, bind->ty);
         entry.bind = bind;
         entry.value = value;
 
@@ -338,7 +344,8 @@ lower_identifier(tac_builder *builder,
         case BINDING_KIND_PROCEDURE:
                 return value_alloc(builder,
                                    TAC_VALUE_FUNCTION,
-                                   expression->bind->id->lx);
+                                   expression->bind->id->lx,
+                                   expression->base.ty);
         case BINDING_KIND_TYPE:
                 assert(!"a type cannot occur in TAC value position");
                 return NULL;
@@ -366,7 +373,8 @@ lower_assignment(tac_builder *builder,
                 src = emit_binary(builder,
                                   compound_assignment_kind(expression->op->k),
                                   dst,
-                                  src);
+                                  src,
+                                  expression->base.ty);
 
         emit_copy(builder, dst, src);
 
@@ -382,12 +390,12 @@ lower_expr(tac_builder *builder,
                 expr_integer *integer;
 
                 integer = (expr_integer *)expression;
-                return integer_alloc(builder, strtoll(sv_view(integer->i->lx),
-                                                      NULL,
-                                                      10));
+                return integer_alloc(builder, expression, strtoll(sv_view(integer->i->lx),
+                                                                NULL,
+                                                                10));
         }
         case EXPR_KIND_STRING_LITERAL:
-                return string_alloc(builder, ((expr_string *)expression)->s);
+                return string_alloc(builder, expression, ((expr_string *)expression)->s);
         case EXPR_KIND_IDENTIFIER:
                 return lower_identifier(builder, (expr_identifier *)expression);
         case EXPR_KIND_BINARY: {
@@ -403,7 +411,7 @@ lower_expr(tac_builder *builder,
                 lhs = lower_expr(builder, binary->lhs);
                 rhs = lower_expr(builder, binary->rhs);
 
-                return emit_binary(builder, binary_kind(binary->op->k), lhs, rhs);
+                return emit_binary(builder, binary_kind(binary->op->k), lhs, rhs, binary->base.ty);
         }
         case EXPR_KIND_CALL: {
                 expr_call *call;
@@ -420,7 +428,7 @@ lower_expr(tac_builder *builder,
 
                 returns_value = expression->ty->k != TYPE_KIND_VOID;
 
-                return emit_call(builder, callee, args, returns_value);
+                return emit_call(builder, callee, args, returns_value, expression->ty);
         }
         case EXPR_KIND_STRUCT_LITERAL:
         case EXPR_KIND_MEMBER:

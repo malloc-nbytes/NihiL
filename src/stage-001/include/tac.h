@@ -21,6 +21,7 @@ typedef struct {
         tac_value_kind k;
         size_t id;
         sv name;
+        type *ty;
         int64_t integer;
 } tac_value;
 

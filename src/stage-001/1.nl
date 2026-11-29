@@ -11,5 +11,12 @@ export proc _start(): i32
         let a: i32 = 1 + 2 + 3 * 4 * 5 / 6;
         let x: i32 = sum(1, 2);
 
-        return x;
+        for (let i: i32 = 0; i < 10; i += 1) {
+                if i == 5 {
+                        break;
+                }
+                printf("%d", i);
+        }
+
+        return 9999;
 }
