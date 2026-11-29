@@ -10,7 +10,7 @@ typedef struct argument {
         struct argument *n;
 } argument;
 
-char *parse_args(int argc, char *argv[]);
+char *parse_args(int argc, char *argv[], char **output_path);
 argument *argument_alloc(int    argc,
                          char **argv,
                          int    skip_first);

@@ -105,6 +105,7 @@ usage(void)
         printf("Options:\n");
         printf("  -h, --help             show this information\n");
         printf("  -v, --version          show only version information\n");
+        printf("  -o FILE                 write the executable to FILE\n");
         printf("      --copying          show copying information\n");
         printf("      --verbose          print all available output\n");
         printf("      --lc               enable the C runtime\n");
@@ -118,9 +119,9 @@ parse_2hy_option(argument **a)
 
         if (!strcmp(s, FLAG_2HY_HELP))
                 usage();
-        if (!strcmp(s, FLAG_2HY_VERBOSE))
+        else if (!strcmp(s, FLAG_2HY_VERBOSE))
                 g_config.flags |= FLAG_VERBOSE;
-        if (!strcmp(s, FLAG_2HY_LC))
+        else if (!strcmp(s, FLAG_2HY_LC))
                 g_config.flags |= FLAG_LC;
         else
                 fatal("unknown flag --%s", s);
@@ -146,18 +147,29 @@ parse_1hy_option(argument **a)
 }
 
 char *
-parse_args(int argc, char *argv[])
+parse_args(int argc,
+           char *argv[],
+           char **output_path)
 {
         char     *filename;
         argument *hd;
         argument *it;
 
         filename = NULL;
+        *output_path = NULL;
         hd       = argument_alloc(argc, argv, 1);
         it       = hd;
 
         while (it) {
-                if (it->h == 1)
+                if (it->h == 1 && !strcmp(it->s, "o")) {
+                        if (!it->n || it->n->h != 0)
+                                fatal("-o requires an output filename");
+                        if (*output_path)
+                                fatal("only one output filename is supported");
+
+                        it = it->n;
+                        *output_path = strdup(it->s);
+                } else if (it->h == 1)
                         parse_1hy_option(&it);
                 else if (it->h == 2)
                         parse_2hy_option(&it);

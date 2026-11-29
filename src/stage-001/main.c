@@ -4,6 +4,7 @@
 #include "str.h"
 #include "tac.h"
 #include "codegen.h"
+#include "compile.h"
 #include "mem.h"
 #include "types.h"
 #include "io.h"
@@ -27,6 +28,7 @@ int
 main(int argc, char **argv)
 {
         char *filepath;
+        char *output_path;
         str asm_fd_literal;
         FILE *asm_fd;
         lexer l;
@@ -34,7 +36,7 @@ main(int argc, char **argv)
         semantic_checker checker;
         tac_program tac;
 
-        filepath = parse_args(argc, argv);
+        filepath = parse_args(argc, argv, &output_path);
 
         if (!filepath)
                 return 0;
@@ -84,11 +86,23 @@ main(int argc, char **argv)
 
         if (codegen(&tac, COMPILATION_TARGET_X86_64_SYSV_NASM, asm_fd)) {
                 fprintf(stderr, "could not compile ASM: %s\n", strerror(errno));
+                fclose(asm_fd);
                 tac_destroy(&tac);
+                str_destroy(&asm_fd_literal);
                 return 1;
         }
 
+        fclose(asm_fd);
         tac_destroy(&tac);
+
+        if (compile_asm(asm_fd_literal.chars,
+                        g_config.flags & FLAG_LC,
+                        output_path)) {
+                str_destroy(&asm_fd_literal);
+                return 1;
+        }
+
+        str_destroy(&asm_fd_literal);
 
         return 0;
 }

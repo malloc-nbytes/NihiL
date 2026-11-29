@@ -3,6 +3,7 @@
 
 #define FLAG_1HY_HELP 'h'
 #define FLAG_1HY_VERBOSE 'v'
+#define FLAG_1HY_OUTPUT 'o'
 
 #define FLAG_2HY_HELP "help"
 #define FLAG_2HY_VERBOSE "verbose"

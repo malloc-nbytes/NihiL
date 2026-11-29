@@ -798,10 +798,13 @@ emit_function(FILE                    *stream,
         live_interval_ar intervals;
         size_t spill_slot_count;
         size_t stack_frame_size;
+        int is_process_entry;
 
         intervals = build_intervals(function);
         spill_slot_count = linear_scan_allocate(&intervals);
         stack_frame_size = frame_size(spill_slot_count);
+        is_process_entry = function->name.len == strlen("_start")
+                && !memcmp(function->name.s, "_start", strlen("_start"));
 
         fprintf(stream, "global ");
         dump_sv(stream, function->name);
@@ -865,7 +868,13 @@ emit_function(FILE                    *stream,
         fprintf(stream, "        pop r12\n");
         fprintf(stream, "        pop rbx\n");
         fprintf(stream, "        pop rbp\n");
-        fprintf(stream, "        ret\n\n");
+        if (is_process_entry) {
+                fprintf(stream, "        mov edi, eax\n");
+                fprintf(stream, "        mov eax, 60\n");
+                fprintf(stream, "        syscall\n\n");
+        } else {
+                fprintf(stream, "        ret\n\n");
+        }
 
         array_free(intervals);
 }
