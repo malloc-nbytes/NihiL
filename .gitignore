@@ -67,5 +67,5 @@ dkms.conf
 /src/semantic_analysis_test
 /src/*/bin
 /src/*/obj
-/src/*.mk
-/src/*/config.h
+*.mk
+/src/stage*/include/config.h
