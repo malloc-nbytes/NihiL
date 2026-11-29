@@ -1,22 +1,18 @@
 extern proc printf(fmt: u8*, ...): void;
+extern proc putchar(c: u8): void;
 
-proc sum(a: i32, b: i32): i32
+proc msg(s: u8*): void
 {
-        let s: i32 = a + b;
-        return s;
+        printf("%s", s);
+        putchar(10);
 }
 
 export proc main(): i32
 {
-        let a: i32 = 1 + 2 + 3 * 4 * 5 / 6;
-        let x: i32 = sum(1, 2);
+        msg("foo");
 
-        for (let i: i32 = 0; i < 10; i += 1) {
-                if i == 5 {
-                        break;
-                }
-                printf("%d", i);
-        }
+        printf("fdjksfjdsl");
+        putchar(10);
 
         return 0;
 }

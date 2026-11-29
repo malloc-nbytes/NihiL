@@ -483,7 +483,7 @@ emit_load_value(FILE                    *stream,
         case TAC_VALUE_STRING:
                 for (size_t i = 0; i < strings->len; ++i) {
                         if (strings->data[i].value == value) {
-                                fprintf(stream, "        lea %s, [rel .Lstring.%zu]\n",
+                                fprintf(stream, "        lea %s, [rel Lstring.%zu]\n",
                                         dst, strings->data[i].id);
                                 return;
                         }
@@ -1032,7 +1032,7 @@ emit_strings(FILE                    *stream,
 
                 string = &strings->data[i];
 
-                (void)fprintf(stream, ".Lstring.%zu: db ", string->id);
+                (void)fprintf(stream, "Lstring.%zu: db ", string->id);
 
                 for (size_t j = 0; j < string->value->name.len; ++j)
                         (void)fprintf(stream,
