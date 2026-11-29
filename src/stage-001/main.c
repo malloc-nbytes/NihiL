@@ -1,6 +1,7 @@
 #include "lexer.h"
 #include "parser.h"
 #include "semantic.h"
+#include "str.h"
 #include "tac.h"
 #include "codegen.h"
 #include "mem.h"
@@ -10,6 +11,9 @@
 #include "flags.h"
 #include "global.h"
 
+#include <assert.h>
+#include <string.h>
+#include <errno.h>
 #include <stdio.h>
 
 static void
@@ -22,23 +26,39 @@ init(void)
 int
 main(int argc, char **argv)
 {
-        parse_args(argc, argv);
+        char *filepath;
+        str asm_fd_literal;
+        FILE *asm_fd;
+        lexer l;
+        parser p;
+        semantic_checker checker;
+        tac_program tac;
+
+        filepath = parse_args(argc, argv);
+
+        if (!filepath)
+                return 0;
+
+        if (!file_exists(filepath)) {
+                fprintf(stderr, "could not find filepath `%s'\n", filepath);
+                return 1;
+        }
 
         init();
 
-        lexer l = lex_file("1.nl", load_file("1.nl"));
+        l = lex_file(filepath, load_file(filepath));
 
         if (g_config.flags & FLAG_VERBOSE)
                 lexer_dump(l);
 
-        parser p = parse(MOVE(&l));
+        p = parse(MOVE(&l));
 
         if (p.error.set) {
                 fprintf(stderr, "%s\n", comperr_format(p.error));
                 return 1;
         }
 
-        semantic_checker checker = semantic_analysis(MOVE(&p));
+        checker = semantic_analysis(MOVE(&p));
 
         if (checker.errors.len) {
                 for (size_t i = 0; i < checker.errors.len; ++i)
@@ -47,14 +67,23 @@ main(int argc, char **argv)
                 return 1;
         }
 
-        tac_program tac = tac_compile(&checker);
+        tac = tac_compile(&checker);
 
         if (g_config.flags & FLAG_VERBOSE)
                 tac_dump(&tac, stdout);
 
-        if (codegen(&tac,
-                    COMPILATION_TARGET_X86_64_SYSV_NASM,
-                    stdout)) {
+        asm_fd_literal = str_from_fmt("%s.asm", filepath);
+        create_file(asm_fd_literal.chars, 1);
+
+        asm_fd = fopen(asm_fd_literal.chars, "w");
+
+        if (!asm_fd) {
+                fprintf(stderr, "error: %s\n", strerror(errno));
+                return 1;
+        }
+
+        if (codegen(&tac, COMPILATION_TARGET_X86_64_SYSV_NASM, asm_fd)) {
+                fprintf(stderr, "could not compile ASM: %s\n", strerror(errno));
                 tac_destroy(&tac);
                 return 1;
         }

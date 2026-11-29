@@ -1,6 +1,8 @@
 #include "codegen.h"
 #include "tac.h"
 #include "array.h"
+#include "global.h"
+#include "flags.h"
 
 #include <assert.h>
 #include <stddef.h>
@@ -1057,6 +1059,10 @@ codegen(const tac_program  *program,
 
         for (size_t i = 0; i < program->functions.len; ++i)
                 emit_function(stream, program->functions.data[i], &strings);
+
+        if (g_config.flags & FLAG_LC) {
+                fprintf(stream, "section .note.GNU-stack\n");
+        }
 
         array_free(strings);
 
