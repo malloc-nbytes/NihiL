@@ -422,14 +422,25 @@ lower_lvalue_address(tac_builder *builder,
                 return lower_expr(builder, ((expr_deref *)expression)->rhs);
         case EXPR_KIND_INDEX: {
                 expr_index *index;
+                type *element_ty;
+                type *address_ty;
                 tac_value *base;
                 tac_value *offset;
 
                 index = (expr_index *)expression;
-                base = lower_expr(builder, index->lhs);
+                element_ty = expression->ty;
+                address_ty = (type *)type_ptr_alloc(element_ty, &builder->program->a);
+
+                if (index->lhs->ty->k == TYPE_KIND_ARRAY) {
+                        base = lower_lvalue_address(builder, index->lhs);
+                } else {
+                        assert(index->lhs->ty->k == TYPE_KIND_PTR);
+                        base = lower_expr(builder, index->lhs);
+                }
+
                 offset = lower_expr(builder, index->idx);
 
-                return emit_binary(builder, TAC_BINARY_ADD, base, offset, base->ty);
+                return emit_binary(builder, TAC_BINARY_ADD, base, offset, address_ty);
         }
         case EXPR_KIND_MEMBER:
                 assert(!"member lvalue lowering is not yet implemented");
@@ -464,6 +475,40 @@ lower_assignment(tac_builder *builder,
         emit_store(builder, address, src);
 
         return src;
+}
+
+static void
+lower_initialize(tac_builder *builder,
+                 tac_value   *address,
+                 type        *ty,
+                 expr        *expression)
+{
+        if (ty->k == TYPE_KIND_ARRAY) {
+                type_array *array_ty;
+                expr_array_literal *literal;
+
+                array_ty = (type_array *)ty;
+                literal = (expr_array_literal *)expression;
+
+                assert(expression->k == EXPR_KIND_ARRAY_LITERAL);
+                assert(literal->exprs.len == array_ty->len);
+
+                for (size_t i = 0; i < array_ty->len; ++i) {
+                        tac_value *index;
+                        type *element_address_ty;
+                        tac_value *element_address;
+
+                        index = integer_alloc(builder, literal->exprs.data[i], (int64_t)i);
+                        element_address_ty = (type *)type_ptr_alloc(array_ty->of, &builder->program->a);
+                        element_address = emit_binary(builder, TAC_BINARY_ADD, address, index, element_address_ty);
+
+                        lower_initialize(builder, element_address, array_ty->of, literal->exprs.data[i]);
+                }
+
+                return;
+        }
+
+        emit_store(builder, address, lower_expr(builder, expression));
 }
 
 static tac_value *
@@ -523,10 +568,13 @@ lower_expr(tac_builder *builder,
         }
         case EXPR_KIND_ADDRESS:
                 return lower_lvalue_address(builder, ((expr_address *)expression)->rhs);
+        case EXPR_KIND_INDEX:
+                return emit_load(builder,
+                                 lower_lvalue_address(builder, expression),
+                                 expression->ty);
         case EXPR_KIND_STRUCT_LITERAL:
         case EXPR_KIND_MEMBER:
         case EXPR_KIND_ARRAY_LITERAL:
-        case EXPR_KIND_INDEX:
         case EXPR_KIND_CAST:
         case EXPR_KIND_NULL:
         case EXPR_KIND_SIZEOF:
@@ -682,7 +730,16 @@ lower_stmt(tac_builder *builder,
                 let = (stmt_let *)statement;
                 local_ = local_declare(builder, let->bind);
 
-                if (let->e)
+                if (let->e) {
+                        tac_value *address;
+                        type *address_ty;
+
+                        address_ty = (type *)type_ptr_alloc(let->ty, &builder->program->a);
+                        address = emit_address(builder, local_, address_ty);
+
+                        lower_initialize(builder, address, let->ty, let->e);
+                }
+                else
                         emit_copy(builder, local_, lower_expr(builder, let->e));
 
                 return;

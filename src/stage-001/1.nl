@@ -19,6 +19,14 @@ proc assert(a: i32): i32
 
 export proc main(): i32
 {
+        let ar: i32[3][3] = {
+                {1,2,3},
+                {4,5,6},
+                {7,8,9},
+        };
+
+        printf("%d", ar[0][0]);
+        putchar(10);
 
         return 0;
 }

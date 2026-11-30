@@ -772,6 +772,13 @@ visit_expr_index(visitor *v, expr_index *e)
         }
 
         if (lhs_ty->k == TYPE_KIND_PTR) {
+                if (((type_ptr *)lhs_ty)->to->k == TYPE_KIND_VOID) {
+                        array_append(checker->errors,
+                                     comperr_from(str_from("cannot index ptr<void>"),
+                                                  e->lhs->loc));
+                        e->base.ty = (type *)type_void_alloc();
+                        return (void *)e->base.ty;
+                }
                 e->base.ty = ((type_ptr *)lhs_ty)->to;
                 return (void *)e->base.ty;
         }
@@ -917,6 +924,8 @@ visit_stmt_let(visitor *v, stmt_let *s)
                              comperr_from(str_from("variables may not be of type `void'"),
                                           s->base.loc));
         }
+        else
+                (void)layout_type(checker, s->ty, s->id->loc);
 
         if (s->e) {
                 type *init_ty;
@@ -974,6 +983,7 @@ visit_stmt_proc(visitor *v, stmt_proc *s)
 
                 param = &s->params.data[i];
                 param->ty = resolve_type(checker, param->ty, param->id->loc);
+                (void)layout_type(checker, param->ty, param->id->loc);
         }
 
         for (size_t i = 0; i < s->params.len; ++i)

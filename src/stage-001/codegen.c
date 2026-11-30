@@ -331,9 +331,9 @@ linear_scan_allocate(live_interval_ar *intervals)
 
                 interval->location = (value_location) {
                         .k = VALUE_LOCATION_STACK,
-                        .stack_slot = next_stack_slot++,
+                        .stack_slot = next_stack_slot,
                 };
-                /* next_stack_slot += stack_slot_count(interval->value->ty); */
+                next_stack_slot += stack_slot_count(interval->value->ty);
         }
 
         for (size_t i = 0; i < free_count; ++i)
@@ -534,6 +534,11 @@ emit_load_value(FILE                    *stream,
                 return;
         case TAC_VALUE_LOCAL:
         case TAC_VALUE_TEMP:
+                if (value->ty->k == TYPE_KIND_ARRAY) {
+                        assert(!"array object used where a scalar value is required");
+                        return;
+                }
+
                 interval = interval_lookup_const(intervals, value);
                 assert(interval != NULL);
 
