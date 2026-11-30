@@ -47,6 +47,9 @@ typedef enum {
         TAC_INSTRUCTION_COPY = 0,
         TAC_INSTRUCTION_BINARY,
         TAC_INSTRUCTION_CALL,
+        TAC_INSTRUCTION_ADDRESS,
+        TAC_INSTRUCTION_LOAD,
+        TAC_INSTRUCTION_STORE,
 } tac_instruction_kind;
 
 typedef struct {
@@ -68,12 +71,30 @@ typedef struct {
 } tac_call;
 
 typedef struct {
+        tac_value *dst;
+        tac_value *src;
+} tac_address;
+
+typedef struct {
+        tac_value *dst;
+        tac_value *address;
+} tac_load;
+
+typedef struct {
+        tac_value *address;
+        tac_value *src;
+} tac_store;
+
+typedef struct {
         tac_instruction_kind k;
 
         union {
                 tac_copy copy;
                 tac_binary binary;
                 tac_call call;
+                tac_address address;
+                tac_load load;
+                tac_store store;
         };
 } tac_instruction;
 

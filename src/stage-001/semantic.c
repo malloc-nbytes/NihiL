@@ -637,6 +637,14 @@ visit_expr_deref(visitor *v, expr_deref *e)
                 return (void *)e->base.ty;
         }
 
+        if (((type_ptr *)rhs_ty)->to->k == TYPE_KIND_VOID) {
+                array_append(checker->errors,
+                             comperr_from(str_from("cannot dereference `ptr<void>'"),
+                                          e->base.loc));
+                e->base.ty = (type *)type_void_alloc();
+                return (void *)e->base.ty;
+        }
+
         ptr_ty = (type_ptr *)rhs_ty;
         e->base.ty = ptr_ty->to;
 

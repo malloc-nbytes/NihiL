@@ -7,12 +7,18 @@ proc msg(s: u8*): void
         putchar(10);
 }
 
+proc assert(a: i32): i32
+{
+        if (a == 0) {
+                msg("assertion failed");
+                return 0;
+        }
+
+        return 1;
+}
+
 export proc main(): i32
 {
-        msg("foo");
-
-        printf("fdjksfjdsl");
-        putchar(10);
 
         return 0;
 }

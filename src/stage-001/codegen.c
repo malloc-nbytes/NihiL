@@ -166,6 +166,18 @@ touch_instruction(live_interval_ar      *intervals,
                         touch_value(intervals, instruction->call.args.data[i], position);
 
                 return;
+        case TAC_INSTRUCTION_ADDRESS:
+                touch_value(intervals, instruction->address.dst, position);
+                touch_value(intervals, instruction->address.src, position);
+                return;
+        case TAC_INSTRUCTION_LOAD:
+                touch_value(intervals, instruction->load.dst, position);
+                touch_value(intervals, instruction->load.address, position);
+                return;
+        case TAC_INSTRUCTION_STORE:
+                touch_value(intervals, instruction->store.address, position);
+                touch_value(intervals, instruction->store.src, position);
+                return;
         }
 
         assert(!"codegen: unknown TAC instruction kind");
@@ -285,6 +297,18 @@ latest_ending_interval(const live_interval_ar *active)
 }
 
 static size_t
+stack_slot_count(const type *ty)
+{
+        size_t bytes;
+
+        assert(ty->size != 0);
+
+        bytes = (ty->size+7) & ~(size_t)7;
+
+        return bytes/8;
+}
+
+static size_t
 linear_scan_allocate(live_interval_ar *intervals)
 {
         live_interval_ar active;
@@ -297,6 +321,21 @@ linear_scan_allocate(live_interval_ar *intervals)
         free_count = sizeof(free_registers)/sizeof(free_registers[0]);
         next_stack_slot = 0;
 
+        for (size_t i = 0; i < intervals->len; ++i) {
+                live_interval *interval;
+
+                interval = &intervals->data[i];
+
+                if (interval->value->k != TAC_VALUE_LOCAL)
+                        continue;
+
+                interval->location = (value_location) {
+                        .k = VALUE_LOCATION_STACK,
+                        .stack_slot = next_stack_slot++,
+                };
+                /* next_stack_slot += stack_slot_count(interval->value->ty); */
+        }
+
         for (size_t i = 0; i < free_count; ++i)
                 free_registers[i] = allocatable_registers[i];
 
@@ -304,6 +343,9 @@ linear_scan_allocate(live_interval_ar *intervals)
                 live_interval *current;
 
                 current = &intervals->data[i];
+
+                if (current->value->k == TAC_VALUE_LOCAL)
+                        continue;
 
                 expire_old_intervals(&active,
                                      current->start,
@@ -519,6 +561,98 @@ emit_load_value(FILE                    *stream,
 }
 
 static void
+emit_store_indirect(FILE       *stream,
+                    const type *ty,
+                    const char *address,
+                    const char *src)
+{
+        assert(!strcmp(src, "r11"));
+
+        switch (ty->k) {
+        case TYPE_KIND_I8:
+        case TYPE_KIND_U8:
+                fprintf(stream, "        mov byte [%s], r11b\n", address);
+                return;
+        case TYPE_KIND_I16:
+        case TYPE_KIND_U16:
+                fprintf(stream, "        mov word [%s], r11w\n", address);
+                return;
+        case TYPE_KIND_I32:
+        case TYPE_KIND_U32:
+                fprintf(stream, "        mov dword [%s], r11d\n", address);
+                return;
+        case TYPE_KIND_I64:
+        case TYPE_KIND_U64:
+        case TYPE_KIND_SIZE_T:
+        case TYPE_KIND_PTR:
+                fprintf(stream, "        mov qword [%s], r11\n", address);
+                return;
+        default:
+                assert(!"cannot store this indirect value type");
+                return;
+        }
+}
+
+static void
+emit_load_indirect(FILE       *stream,
+                   const type *ty,
+                   const char *address,
+                   const char *dst)
+{
+        switch (ty->k) {
+        case TYPE_KIND_I8:
+                fprintf(stream, "        movsx %s, byte [%s]\n", dst, address);
+                return;
+        case TYPE_KIND_U8:
+                fprintf(stream, "        movzx %s, byte [%s]\n", dst, address);
+                return;
+        case TYPE_KIND_I16:
+                fprintf(stream, "        movsx %s, word [%s]\n", dst, address);
+                return;
+        case TYPE_KIND_U16:
+                fprintf(stream, "        movzx %s, word [%s]\n", dst, address);
+                return;
+        case TYPE_KIND_I32:
+                fprintf(stream, "        movsxd %s, dword [%s]\n", dst, address);
+                return;
+        case TYPE_KIND_U32:
+                assert(!strcmp(dst, "r10") || !strcmp(dst, "r11"));
+                fprintf(stream, "        mov %s, dword [%s]\n",
+                        !strcmp(dst, "r10") ? "r10d" : "r11d",
+                        address);
+                return;
+        case TYPE_KIND_I64:
+        case TYPE_KIND_U64:
+        case TYPE_KIND_SIZE_T:
+        case TYPE_KIND_PTR:
+                fprintf(stream, "        mov %s, qword [%s]\n", dst, address);
+                return;
+        default:
+                assert(!"cannot load this indirect value type");
+                return;
+        }
+}
+
+static void
+emit_address_of_local(FILE                   *stream,
+                      const live_interval_ar *intervals,
+                      const tac_value        *local,
+                      const char             *dst)
+{
+        const live_interval *interval;
+
+        assert(local->k == TAC_VALUE_LOCAL);
+
+        interval = interval_lookup_const(intervals, local);
+
+        assert(interval != NULL);
+        assert(interval->location.k == VALUE_LOCATION_STACK);
+
+        fprintf(stream, "        lea %s, [rbp-%zu]\n",
+                dst, (interval->location.stack_slot+1)*8);
+}
+
+static void
 emit_store_value(FILE                   *stream,
                  const live_interval_ar *intervals,
                  const tac_value        *value,
@@ -560,6 +694,12 @@ emit_binary(FILE                    *stream,
                 ptr = (const type_ptr *)binary->lhs->ty;
                 fprintf(stream, "        imul r11, %zu\n",
                         ptr->to->size);
+        } else if (binary->k == TAC_BINARY_ADD
+                   && binary->rhs->ty->k == TYPE_KIND_PTR) {
+                const type_ptr *ptr;
+
+                ptr = (type_ptr *)binary->rhs->ty;
+                fprintf(stream, "        imul r10, %zu\n", ptr->to->size);
         }
 
         signed_operation = type_is_signed(binary->lhs->ty);
@@ -733,6 +873,48 @@ emit_instruction(FILE                    *stream,
                           intervals,
                           strings,
                           &instruction->call);
+                return;
+        case TAC_INSTRUCTION_ADDRESS:
+                emit_address_of_local(stream,
+                                      intervals,
+                                      instruction->address.src,
+                                      "r10");
+                emit_store_value(stream,
+                                 intervals,
+                                 instruction->address.dst,
+                                 "r10");
+                return;
+        case TAC_INSTRUCTION_LOAD:
+                emit_load_value(stream,
+                                intervals,
+                                strings,
+                                instruction->load.address,
+                                "r10");
+                emit_load_indirect(stream,
+                                   instruction->load.dst->ty,
+                                   "r10",
+                                   "r11");
+                emit_store_value(stream,
+                                 intervals,
+                                 instruction->load.dst,
+                                 "r11");
+                return;
+        case TAC_INSTRUCTION_STORE:
+                emit_load_value(stream,
+                                intervals,
+                                strings,
+                                instruction->store.address,
+                                "r10");
+                emit_load_value(stream,
+                                intervals,
+                                strings,
+                                instruction->store.src,
+                                "r11");
+                emit_normalize(stream, "r11", instruction->store.src->ty);
+                emit_store_indirect(stream,
+                                    instruction->store.src->ty,
+                                    "r10",
+                                    "r11");
                 return;
         }
 
@@ -931,6 +1113,18 @@ collect_instruction_strings(string_literal_ar     *strings,
         case TAC_INSTRUCTION_CALL:
                 for (size_t i = 0; i < instruction->call.args.len; ++i)
                         collect_string(strings, instruction->call.args.data[i]);
+                return;
+        case TAC_INSTRUCTION_ADDRESS:
+                collect_string(strings, instruction->address.dst);
+                collect_string(strings, instruction->address.src);
+                return;
+        case TAC_INSTRUCTION_LOAD:
+                collect_string(strings, instruction->load.address);
+                collect_string(strings, instruction->load.dst);
+                return;
+        case TAC_INSTRUCTION_STORE:
+                collect_string(strings, instruction->store.address);
+                collect_string(strings, instruction->store.src);
                 return;
         }
 

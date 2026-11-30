@@ -165,6 +165,8 @@ type_ptr_alloc(type *to, arena *a)
         t = (type_ptr *)arena_alloc(a, sizeof(*t));
         t->to = to;
         t->base.k = TYPE_KIND_PTR;
+        t->base.size = sizeof(void *);
+        t->base.align = _Alignof(void *);
 
         return t;
 }

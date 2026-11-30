@@ -162,6 +162,60 @@ emit_call(tac_builder   *builder,
         return result;
 }
 
+static tac_value *
+emit_address(tac_builder *builder,
+             tac_value   *src,
+             type        *result_ty)
+{
+        tac_instruction instruction;
+        tac_value *result;
+
+        assert(src->k == TAC_VALUE_LOCAL);
+
+        result = value_alloc(builder, TAC_VALUE_TEMP, (sv) {0}, result_ty);
+
+        instruction.k = TAC_INSTRUCTION_ADDRESS;
+        instruction.address.dst = result;
+        instruction.address.src = src;
+
+        emit_instruction(builder, instruction);
+
+        return result;
+}
+
+static tac_value *
+emit_load(tac_builder *builder,
+          tac_value   *address,
+          type        *result_ty)
+{
+        tac_instruction instruction;
+        tac_value *result;
+
+        result = value_alloc(builder, TAC_VALUE_TEMP, (sv) {0}, result_ty);
+
+        instruction.k = TAC_INSTRUCTION_LOAD;
+        instruction.load.dst = result;
+        instruction.load.address = address;
+
+        emit_instruction(builder, instruction);
+
+        return result;
+}
+
+static void
+emit_store(tac_builder *builder,
+           tac_value   *address,
+           tac_value   *src)
+{
+        tac_instruction instruction;
+
+        instruction.k = TAC_INSTRUCTION_STORE;
+        instruction.store.address = address;
+        instruction.store.src = src;
+
+        emit_instruction(builder, instruction);
+}
+
 static void
 terminate(tac_builder    *builder,
           tac_terminator  terminator)
@@ -356,29 +410,60 @@ lower_identifier(tac_builder *builder,
 }
 
 static tac_value *
+lower_lvalue_address(tac_builder *builder,
+                     expr        *expression)
+{
+        switch (expression->k) {
+        case EXPR_KIND_IDENTIFIER:
+                return emit_address(builder,
+                                    lower_identifier(builder, (expr_identifier *)expression),
+                                    (type *)type_ptr_alloc(expression->ty, &builder->program->a));
+        case EXPR_KIND_DEREF:
+                return lower_expr(builder, ((expr_deref *)expression)->rhs);
+        case EXPR_KIND_INDEX: {
+                expr_index *index;
+                tac_value *base;
+                tac_value *offset;
+
+                index = (expr_index *)expression;
+                base = lower_expr(builder, index->lhs);
+                offset = lower_expr(builder, index->idx);
+
+                return emit_binary(builder, TAC_BINARY_ADD, base, offset, base->ty);
+        }
+        case EXPR_KIND_MEMBER:
+                assert(!"member lvalue lowering is not yet implemented");
+                return NULL;
+        default:
+                assert(!"invalid lvalue reached TAC lowering");
+                return NULL;
+        }
+}
+
+static tac_value *
 lower_assignment(tac_builder *builder,
                  expr_binary *expression)
 {
-        tac_value *dst;
+        tac_value *address;
         tac_value *src;
 
-        assert(expression->lhs->k == EXPR_KIND_IDENTIFIER);
-
-        dst = lower_identifier(builder, (expr_identifier *)expression->lhs);
+        address = lower_lvalue_address(builder, expression->lhs);
         src = lower_expr(builder, expression->rhs);
 
-        assert(dst->k == TAC_VALUE_LOCAL);
+        if (expression->op->k != TOKEN_KIND_EQUALS) {
+                tac_value *old;
 
-        if (expression->op->k != TOKEN_KIND_EQUALS)
+                old = emit_load(builder, address, expression->lhs->ty);
                 src = emit_binary(builder,
                                   compound_assignment_kind(expression->op->k),
-                                  dst,
+                                  old,
                                   src,
                                   expression->base.ty);
+        }
 
-        emit_copy(builder, dst, src);
+        emit_store(builder, address, src);
 
-        return dst;
+        return src;
 }
 
 static tac_value *
@@ -430,10 +515,16 @@ lower_expr(tac_builder *builder,
 
                 return emit_call(builder, callee, args, returns_value, expression->ty);
         }
+        case EXPR_KIND_DEREF: {
+                expr_deref *deref;
+
+                deref = (expr_deref *)expression;
+                return emit_load(builder, lower_expr(builder, deref->rhs), expression->ty);
+        }
+        case EXPR_KIND_ADDRESS:
+                return lower_lvalue_address(builder, ((expr_address *)expression)->rhs);
         case EXPR_KIND_STRUCT_LITERAL:
         case EXPR_KIND_MEMBER:
-        case EXPR_KIND_DEREF:
-        case EXPR_KIND_ADDRESS:
         case EXPR_KIND_ARRAY_LITERAL:
         case EXPR_KIND_INDEX:
         case EXPR_KIND_CAST:
@@ -816,6 +907,29 @@ dump_instruction(const tac_instruction *instruction,
                 }
 
                 fprintf(stream, ")\n");
+                return;
+        case TAC_INSTRUCTION_ADDRESS:
+                fprintf(stream, "        ");
+                dump_value(instruction->address.dst, stream);
+                fprintf(stream, " = address ");
+                dump_value(instruction->address.src, stream);
+                fputc('\n', stream);
+                return;
+
+        case TAC_INSTRUCTION_LOAD:
+                fprintf(stream, "        ");
+                dump_value(instruction->load.dst, stream);
+                fprintf(stream, " = load ");
+                dump_value(instruction->load.address, stream);
+                fputc('\n', stream);
+                return;
+
+        case TAC_INSTRUCTION_STORE:
+                fprintf(stream, "        store ");
+                dump_value(instruction->store.address, stream);
+                fprintf(stream, ", ");
+                dump_value(instruction->store.src, stream);
+                fputc('\n', stream);
                 return;
         }
 
